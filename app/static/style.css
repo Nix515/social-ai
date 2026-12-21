@@ -125,18 +125,59 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #3f6245; margi
 .draft-card .meta { color: #78847b; font-size: 11px; }
 .draft-card details { border-top: 1px solid #edf0ea; padding-top: 10px; margin-top: 11px; color: #57635a; font-size: 11px; }
 .draft-card summary { cursor: pointer; font-weight: 650; }
-.schedule-controls { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+.schedule-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.destination-control { flex: 1 0 100%; }
 .schedule-controls input { font-size: 11px; padding: 9px; }
+.schedule-controls > input { flex: 1; min-width: 180px; }
 .schedule-controls .button { padding: 9px 11px; font-size: 11px; flex-shrink: 0; }
 .lower-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
 .compact-panel { padding: 20px; }
 .compact-panel > .muted { font-size: 12px; line-height: 1.6; }
 .compact-panel > label { display: block; margin: 18px 0 8px; }
-.connection-row { min-height: 45px; display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 8px; border-top: 1px solid #edf0ea; font-size: 11px; }
+.connection-row { min-height: 45px; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; border-top: 1px solid #edf0ea; font-size: 11px; padding: 9px 0; }
+.connection-accounts { grid-column: 2 / 4; display: grid; gap: 5px; }
+.connection-account { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: #46554a; font-size: 11px; }
+.connection-account-state { color: #7a887c; font-size: 10px; }
 .connection-status { font-size: 10px; color: #8a938b; }
 .connect-button { color: #455e49; background: #edf2e8; border: 0; border-radius: 6px; font-size: 10px; padding: 7px 10px; }
+.destination-control { display: grid; gap: 6px; margin-top: 14px; }
+.destination-control label { font-size: 11px; }
+.destination-control select { padding: 9px; font-size: 12px; }
+.destination-hint { color: #7d8981; font-size: 10px; line-height: 1.5; margin: 0; }
 .schedule-note { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-top: 14px; }
 .schedule-note p:not(.step-label) { max-width: 700px; font-size: 12px; line-height: 1.7; margin-bottom: 0; }
+.onboarding-panel { padding: 22px; margin-bottom: 14px; }
+.onboarding-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; list-style: none; padding: 0; margin: 0; }
+.onboarding-steps li { position: relative; min-height: 72px; padding: 12px 12px 12px 32px; background: #f8faf6; border: 1px solid #e8ede4; border-radius: 9px; }
+.onboarding-steps li::before { content: "○"; position: absolute; left: 12px; top: 13px; color: #899489; font-weight: 700; }
+.onboarding-steps li.complete { border-color: #d3e2c9; background: #f5f9f1; }
+.onboarding-steps li.complete::before { content: "✓"; color: #4d7a43; }
+.onboarding-steps a { color: #314b37; font-size: 11px; font-weight: 700; text-decoration: none; }
+.onboarding-steps span { display: block; color: #7d8981; font-size: 10px; line-height: 1.45; margin-top: 5px; }
+.draft-actions, .brand-actions { display: flex; align-items: center; gap: 8px; }
+.draft-actions .button, .brand-actions .button { margin-top: 0; padding: 9px 11px; font-size: 10px; }
+.draft-selection { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 500; }
+.draft-card-head { display: grid; grid-template-columns: auto 1fr auto; gap: 9px; }
+.queue-list { display: grid; gap: 8px; margin-top: 14px; }
+.queue-day { display: grid; gap: 8px; }
+.queue-day > h3 { margin: 8px 0 0; color: #647168; font-size: 11px; font-weight: 700; }
+.queue-item { display: grid; gap: 6px; padding: 13px; border: 1px solid #e8ede4; border-radius: 9px; background: #fbfcf9; }
+.queue-item p { margin: 0; color: #67736a; font-size: 11px; line-height: 1.5; }
+.queue-item-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #344438; font-size: 12px; }
+.queue-status { border-radius: 20px; padding: 4px 8px; color: #526653; background: #edf2e8; font-size: 9px; text-transform: capitalize; }
+.queue-failed, .queue-dead_letter { border-color: #efd5d1; background: #fff9f8; }
+.queue-failed .queue-status, .queue-dead_letter .queue-status { color: #a13d37; background: #f9e8e5; }
+.queue-item .queue-error { color: #a13d37; }
+.queue-item .button { justify-self: start; padding: 8px 10px; font-size: 10px; }
+.insights-panel { margin-top: 14px; }
+.insights-panel .section-heading a { text-decoration: none; }
+#feedback-items { display: grid; gap: 8px; }
+.feedback-item { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; padding: 12px; border: 1px solid #e8ede4; border-radius: 9px; }
+.feedback-item strong { font-size: 11px; color: #344438; }
+.feedback-item span { font-size: 10px; color: #4d7a43; font-weight: 700; }
+.feedback-item p { grid-column: 1 / -1; margin: 0; color: #69766d; font-size: 10px; line-height: 1.5; }
+.feedback-recommendation { margin: 0 0 6px; color: #405d46; background: #f4f8ef; border-radius: 8px; padding: 11px; font-size: 11px; line-height: 1.55; }
+.brand-actions { margin-top: 12px; }
 footer { color: #99a198; font-size: 10px; text-align: center; padding: 24px 0 5px; }
 
 .legal-body { min-height: 100vh; background: #f5f6f2; }
@@ -160,6 +201,7 @@ footer { color: #99a198; font-size: 10px; text-align: center; padding: 24px 0 5p
   .sidebar { width: 205px; }
   .dashboard { width: calc(100% - 205px); margin-left: 205px; padding: 34px 25px; }
   .lower-grid { grid-template-columns: 1fr; }
+  .onboarding-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
   .auth-layout { grid-template-columns: 1fr; }
@@ -184,6 +226,7 @@ footer { color: #99a198; font-size: 10px; text-align: center; padding: 24px 0 5p
   .topbar { display: block; }
   .today-badge { width: max-content; margin-top: 14px; }
   .field-grid { grid-template-columns: 1fr; gap: 0; }
+  .onboarding-steps { grid-template-columns: 1fr; }
   .platform-picker, .form-footer { display: block; }
   .platform-options { margin-top: 12px; }
   .form-footer .button { width: 100%; margin-top: 14px; }

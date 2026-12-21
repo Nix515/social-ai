@@ -280,6 +280,14 @@ class MemoryRepository:
         draft = self.drafts.get(draft_id)
         return draft if draft and draft["workspace_id"] == workspace_id else None
 
+    async def list_drafts(self, workspace_id: str, limit: int = 50) -> list[dict]:
+        items = [
+            dict(draft)
+            for draft in self.drafts.values()
+            if draft["workspace_id"] == workspace_id
+        ]
+        return sorted(items, key=lambda item: item["created_at"], reverse=True)[:limit]
+
     async def create_mock_account(
         self, workspace_id: str, platform: str, external_account_id: str
     ) -> dict:
@@ -289,6 +297,7 @@ class MemoryRepository:
                 "workspace_id": workspace_id,
                 "platform": platform,
                 "external_account_id": external_account_id,
+                "display_name": external_account_id,
                 "connection_status": "connected",
             }
             self.accounts[account["id"]] = account
@@ -304,6 +313,7 @@ class MemoryRepository:
                 "id": item["id"],
                 "platform": item["platform"],
                 "external_account_id": item["external_account_id"],
+                "display_name": item.get("display_name") or item["external_account_id"],
                 "connection_status": item["connection_status"],
             }
             for item in self.accounts.values()
@@ -405,6 +415,35 @@ class MemoryRepository:
             for job in self.queue.values()
         )
 
+    async def list_queue(self, workspace_id: str, limit: int = 100) -> list[dict]:
+        jobs = sorted(
+            (
+                job for job in self.queue.values()
+                if job["workspace_id"] == workspace_id
+            ),
+            key=lambda job: job["scheduled_at"],
+        )[:limit]
+        result = []
+        for job in jobs:
+            draft = await self.get_draft(workspace_id, job["draft_id"])
+            account = await self.get_account(workspace_id, job["social_account_id"])
+            result.append(
+                {
+                    **job,
+                    "content_drafts": {"content": draft.get("content")} if draft else {},
+                    "social_accounts": (
+                        {
+                            "display_name": account.get("display_name"),
+                            "external_account_id": account.get("external_account_id"),
+                            "platform": account.get("platform"),
+                        }
+                        if account
+                        else {}
+                    ),
+                }
+            )
+        return result
+
     async def claim_jobs(
         self, worker_id: str, limit: int, lease_seconds: int, max_attempts: int
     ) -> list[dict]:
@@ -477,6 +516,25 @@ class MemoryRepository:
                 locked_by=None,
                 lease_until=None,
             )
+
+    async def retry_queue_job(self, workspace_id: str, job_id: str) -> dict:
+        async with self._lock:
+            job = self.queue.get(job_id)
+            if (
+                not job
+                or job["workspace_id"] != workspace_id
+                or job["status"] not in {"failed", "dead_letter"}
+            ):
+                raise RepositoryError("Only failed posts can be retried")
+            job.update(
+                status="queued",
+                scheduled_at=datetime.now(timezone.utc).isoformat(),
+                attempt_count=0,
+                last_error=None,
+                locked_by=None,
+                lease_until=None,
+            )
+            return dict(job)
 
     async def record_metrics(
         self,
@@ -851,6 +909,19 @@ class SupabaseRepository:
         }
         return row
 
+    async def list_drafts(self, workspace_id: str, limit: int = 50) -> list[dict]:
+        rows = await self._request(
+            "GET",
+            f"/rest/v1/content_drafts?workspace_id=eq.{quote(workspace_id, safe='')}"
+            f"&select=*&order=created_at.desc&limit={limit}",
+        )
+        for row in rows:
+            row["content"] = row.get("content") or {
+                "platform": row["platform"],
+                "format": row["format"],
+            }
+        return rows
+
     async def create_mock_account(self, workspace_id: str, platform: str, external_account_id: str):
         raise RepositoryError("Mock account creation is disabled outside mock mode")
 
@@ -866,7 +937,7 @@ class SupabaseRepository:
         return await self._request(
             "GET",
             f"/rest/v1/social_accounts?workspace_id=eq.{quote(workspace_id, safe='')}"
-            "&select=id,platform,external_account_id,connection_status&order=created_at",
+            "&select=id,platform,external_account_id,display_name,connection_status&order=created_at",
         )
 
     async def store_oauth_state(
@@ -1083,6 +1154,17 @@ class SupabaseRepository:
             body={"target_workspace_id": workspace_id},
         )
 
+    async def list_queue(self, workspace_id: str, limit: int = 100) -> list[dict]:
+        return await self._request(
+            "GET",
+            "/rest/v1/posting_queue"
+            f"?workspace_id=eq.{quote(workspace_id, safe='')}"
+            "&select=*,content_drafts!posting_queue_workspace_id_draft_id_fkey(content),"
+            "social_accounts!posting_queue_workspace_id_social_account_id_fkey("
+            "display_name,external_account_id,platform)"
+            f"&order=scheduled_at.asc&limit={limit}",
+        )
+
     async def claim_jobs(
         self, worker_id: str, limit: int, lease_seconds: int, max_attempts: int
     ) -> list[dict]:
@@ -1127,6 +1209,16 @@ class SupabaseRepository:
                 "p_retryable": retryable,
             },
         )
+
+    async def retry_queue_job(self, workspace_id: str, job_id: str) -> dict:
+        rows = await self._request(
+            "POST",
+            "/rest/v1/rpc/retry_posting_job",
+            body={"p_job_id": job_id, "p_workspace_id": workspace_id},
+        )
+        if not rows:
+            raise RepositoryError("Only failed posts can be retried")
+        return rows[0]
 
     async def record_metrics(
         self,
@@ -1210,7 +1302,10 @@ class SupabaseRepository:
             filters += f"&platform=eq.{quote(platform, safe='')}"
         return await self._request(
             "GET",
-            f"/rest/v1/learning_metadata?{filters}&select=*&order=performance_score.desc"
+            f"/rest/v1/learning_metadata?{filters}"
+            "&select=*,post_metrics!learning_metadata_workspace_id_post_metrics_id_fkey("
+            "reach,saves,shares,completion_rate,ctr,collection_window)"
+            "&order=performance_score.desc"
             f"&limit={limit}",
         )
 

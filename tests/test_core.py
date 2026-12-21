@@ -1,7 +1,9 @@
 import base64
+import json
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -13,7 +15,7 @@ from app.platforms.live import LivePlatformAdapter
 from app.platforms.mock import MockPlatformAdapter
 from app.repository import MemoryRepository, RepositoryError, SupabaseRepository
 from app.schemas import DraftContent, MetricsIn
-from app.services.generation import GenerationError, generate_validated
+from app.services.generation import GenerationError, OpenAIGenerator, generate_validated
 from app.services.scoring import performance_score
 from app.services.trends import normalize_trends
 from app.workers.metrics import MetricsIngestionWorker
@@ -51,6 +53,14 @@ def test_secret_redaction_and_production_mode_guard():
         Settings(**production, app_public_url="http://example.com")
     with pytest.raises(ValueError):
         Settings(**production, app_public_url="https://example.com/app")
+
+
+def test_default_settings_select_persistent_supabase_mode():
+    settings = Settings()
+    assert settings.app_mode == "supabase"
+    assert settings.supabase_configured is False
+    with pytest.raises(ValueError, match="Required application settings"):
+        Settings(app_env="production", app_mode="supabase")
 
 
 def test_draft_schema_rejects_unknown_fields_and_invalid_ranges():
@@ -207,6 +217,51 @@ async def test_generation_provider_gets_one_schema_repair_attempt():
 
     with pytest.raises(GenerationError):
         await generate_validated(AlwaysBroken(), "idea", "tiktok", "engagement")
+
+
+@pytest.mark.asyncio
+async def test_openai_generation_uses_server_key_and_validates_structured_result():
+    def handler(request):
+        assert request.headers["authorization"] == "Bearer server-only-key"
+        body = json.loads(request.content)
+        assert body["model"] == "test-model"
+        assert body["response_format"] == {"type": "json_object"}
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "platform": "instagram",
+                                    "format": "reel",
+                                    "caption": "A helpful post",
+                                    "hook": {
+                                        "category": "claim",
+                                        "text": "Make this your first step",
+                                    },
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    provider = OpenAIGenerator(
+        "server-only-key",
+        "test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    result = await generate_validated(
+        provider,
+        "An idea",
+        "instagram",
+        "education",
+        context={"brand_voice": {"tone": "warm"}},
+    )
+    assert result.caption == "A helpful post"
 
 
 @pytest.mark.asyncio

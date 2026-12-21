@@ -2,10 +2,18 @@ const authView = document.querySelector("#auth-view");
 const authDialog = document.querySelector("#auth-dialog");
 const appShell = document.querySelector("#app-shell");
 const authMessage = document.querySelector("#auth-message");
+const authStorageNote = document.querySelector("#auth-storage-note");
+const mockAuthNote = document.querySelector("#mock-auth-note");
 const statusMessage = document.querySelector("#status");
 const workspaceSelect = document.querySelector("#workspace");
 const drafts = document.querySelector("#drafts");
+const queueItems = document.querySelector("#queue-items");
+const feedbackItems = document.querySelector("#feedback-items");
 const platformNames = { instagram: "Instagram", tiktok: "TikTok", whatsapp: "WhatsApp" };
+let currentAccounts = [];
+let currentDrafts = [];
+let currentQueue = [];
+let currentVoice = {};
 
 const isFilePreview = window.location.protocol === "file:";
 if (isFilePreview) {
@@ -68,21 +76,37 @@ async function loadWorkspaces() {
     workspaceSelect.append(option);
   }
   await loadBrandVoice();
+  await loadConnections();
+  await loadDrafts();
+  await loadQueue();
+  await loadFeedback();
+  await updateOnboarding();
 }
 
 async function loadBrandVoice() {
   if (!workspaceSelect.value) return;
   const voice = await api(`/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/brand-voice`);
+  currentVoice = voice;
+  document.querySelector("#voice-name").value = voice.voice_name || "Default";
   document.querySelector("#voice-tone").value = voice.tone || "";
+  const selector = document.querySelector("#brand-presets");
+  selector.replaceChildren(new Option("Choose a saved voice", ""));
+  for (const preset of voice.settings?.presets || []) {
+    selector.append(new Option(preset.name, preset.name));
+  }
 }
 
 async function loadConnections() {
   const config = await api("/api/config");
+  const generateButton = document.querySelector('#generate-form button[type="submit"]');
+  generateButton.disabled = !config.ai_generation;
+  generateButton.title = config.ai_generation
+    ? ""
+    : "Configure OPENAI_API_KEY on the server to enable draft generation";
   if (config.mode === "mock") {
-    document.querySelector("#login-email").value = config.mock_email || "";
     document.querySelectorAll(".connect-button").forEach((button) => {
-      button.disabled = false;
-      button.title = "Create a local mock account for UI testing";
+      button.disabled = true;
+      button.title = "Mock mode cannot connect real social accounts";
     });
   } else {
     document.querySelectorAll(".connect-button").forEach((button) => {
@@ -94,14 +118,219 @@ async function loadConnections() {
   const { items } = await api(
     `/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/accounts`
   );
+  currentAccounts = items;
   for (const button of document.querySelectorAll(".connect-button")) {
-    const account = items.find((item) => item.platform === button.dataset.platform);
+    const platformAccounts = items.filter((item) => item.platform === button.dataset.platform);
     const row = button.closest(".connection-row");
-    row.querySelector(".connection-status").textContent =
-      account?.connection_status === "connected" ? "Connected" : "Not connected";
-    if (account?.connection_status === "connected") button.textContent = "Connected";
-    else button.textContent = "Connect";
+    const accountList = row.querySelector(".connection-accounts");
+    accountList.replaceChildren();
+    if (!platformAccounts.length) {
+      const empty = document.createElement("span");
+      empty.className = "connection-status";
+      empty.textContent = "No account connected";
+      accountList.append(empty);
+    } else {
+      for (const account of platformAccounts) {
+        const accountRow = document.createElement("div");
+        accountRow.className = "connection-account";
+        const name = document.createElement("span");
+        name.textContent = account.display_name || account.external_account_id;
+        const state = document.createElement("span");
+        state.className = "connection-account-state";
+        state.textContent = account.connection_status === "connected"
+          ? "Ready to publish"
+          : "Reconnect required";
+        accountRow.append(name, state);
+        accountList.append(accountRow);
+      }
+    }
+    button.textContent = platformAccounts.length ? "Add account" : "Connect";
   }
+  return items;
+}
+
+async function loadDrafts() {
+  const { items } = await api(
+    `/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/drafts`
+  );
+  currentDrafts = items;
+  drafts.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    const icon = document.createElement("span");
+    icon.className = "empty-icon";
+    icon.textContent = "✳";
+    const title = document.createElement("h3");
+    title.textContent = "Your next idea starts here";
+    const copy = document.createElement("p");
+    copy.textContent = "Drafts will appear here, ready for your review.";
+    empty.append(icon, title, copy);
+    drafts.append(empty);
+  } else {
+    for (const draft of [...items].reverse()) addDraft(draft);
+  }
+  document.querySelector("#draft-count").textContent = `${items.length} DRAFT${items.length === 1 ? "" : "S"}`;
+  return items;
+}
+
+async function loadQueue() {
+  const { items } = await api(
+    `/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/queue`
+  );
+  currentQueue = items;
+  queueItems.replaceChildren();
+  document.querySelector("#queue-count").textContent = `${items.length} POST${items.length === 1 ? "" : "S"}`;
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "Your scheduled posts will appear here.";
+    queueItems.append(empty);
+    return items;
+  }
+  const days = new Map();
+  for (const job of items) {
+    const jobDate = new Date(job.scheduled_at);
+    const dayLabel = jobDate.toLocaleDateString(undefined, {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    let day = days.get(dayLabel);
+    if (!day) {
+      day = document.createElement("section");
+      day.className = "queue-day";
+      const dayHeading = document.createElement("h3");
+      dayHeading.textContent = dayLabel;
+      day.append(dayHeading);
+      days.set(dayLabel, day);
+      queueItems.append(day);
+    }
+    const row = document.createElement("article");
+    row.className = `queue-item queue-${job.status}`;
+    const heading = document.createElement("div");
+    heading.className = "queue-item-heading";
+    const platform = document.createElement("strong");
+    platform.textContent = platformNames[job.platform] || job.platform || "Post";
+    const state = document.createElement("span");
+    state.className = "queue-status";
+    state.textContent = job.status.replaceAll("_", " ");
+    heading.append(platform, state);
+    const details = document.createElement("p");
+    const when = new Date(job.scheduled_at).toLocaleString();
+    details.textContent = `${when} · ${job.account_name}`;
+    row.append(heading, details);
+    if (job.caption) {
+      const caption = document.createElement("p");
+      caption.textContent = job.caption;
+      row.append(caption);
+    }
+    if (job.last_error) {
+      const error = document.createElement("p");
+      error.className = "queue-error";
+      error.textContent = job.last_error;
+      row.append(error);
+    }
+    if (job.status === "failed" || job.status === "dead_letter") {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "button secondary";
+      retry.textContent = "Retry now";
+      retry.addEventListener("click", async () => {
+        retry.disabled = true;
+        try {
+          await api(
+            `/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/queue/${encodeURIComponent(job.id)}/retry`,
+            { method: "POST", body: {} }
+          );
+          await loadQueue();
+          await updateOnboarding();
+          showMessage(statusMessage, "Post returned to the queue and will retry shortly.");
+        } catch (error) {
+          retry.disabled = false;
+          showMessage(statusMessage, error.message, true);
+        }
+      });
+      row.append(retry);
+    }
+    day.append(row);
+  }
+  for (const card of drafts.querySelectorAll(".draft-card")) {
+    const pending = items.some((job) =>
+      job.draft_id === card.dataset.draftId
+      && ["queued", "retry", "processing"].includes(job.status)
+    );
+    if (pending) {
+      const selection = card.querySelector(".draft-selection input");
+      const schedule = card.querySelector(".schedule-controls button");
+      selection.disabled = true;
+      schedule.disabled = true;
+      schedule.textContent = "Already scheduled";
+    }
+  }
+  return items;
+}
+
+async function loadFeedback() {
+  const workspaceId = encodeURIComponent(workspaceSelect.value);
+  const { items } = await api(`/api/workspaces/${workspaceId}/feedback/top?limit=5`);
+  feedbackItems.replaceChildren();
+  document.querySelector("#feedback-export").href =
+    `/api/workspaces/${workspaceId}/feedback/export?limit=1000`;
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "Performance insights will appear after your posts collect metrics.";
+    feedbackItems.append(empty);
+    return items;
+  }
+  for (const item of items) {
+    const row = document.createElement("article");
+    row.className = "feedback-item";
+    const heading = document.createElement("strong");
+    heading.textContent = `${platformNames[item.platform] || item.platform} · ${item.format}`;
+    const score = document.createElement("span");
+    score.textContent = `Score ${Number(item.performance_score).toFixed(1)}`;
+    const hook = item.features?.hook_category;
+    const tags = item.features?.hashtags || [];
+    const metrics = item.metrics || item.post_metrics || item;
+    const windowName = item.collection_window || metrics.collection_window || "Latest";
+    const summary = document.createElement("p");
+    summary.textContent =
+      `${windowName} results · reach ${metrics.reach || 0} · saves ${metrics.saves || 0} · shares ${metrics.shares || 0}`
+      + (hook ? ` · ${hook} hook` : "")
+      + (tags.length ? ` · ${tags.slice(0, 3).join(" ")}` : "");
+    row.append(heading, score, summary);
+    feedbackItems.append(row);
+  }
+  const top = items[0];
+  const topHook = top.features?.hook_category;
+  const recommendation = document.createElement("p");
+  recommendation.className = "feedback-recommendation";
+  recommendation.textContent = topHook
+    ? `Try another ${topHook.replaceAll("_", " ")} hook: it appears on your highest-scoring ${top.format} post. Compare its next result before making it a rule.`
+    : `Your highest-scoring recent post reached ${top.post_metrics?.reach || top.metrics?.reach || top.reach || 0}. Keep testing one change at a time.`;
+  feedbackItems.prepend(recommendation);
+  return items;
+}
+
+async function updateOnboarding() {
+  const states = {
+    voice: Boolean(currentVoice.tone?.trim()),
+    account: currentAccounts.some((account) => account.connection_status === "connected"),
+    draft: currentDrafts.length > 0,
+    schedule: currentQueue.some((job) => ["queued", "processing", "published"].includes(job.status)),
+  };
+  let complete = 0;
+  for (const [step, ready] of Object.entries(states)) {
+    const item = document.querySelector(`[data-onboarding-step="${step}"]`);
+    item.classList.toggle("complete", ready);
+    if (ready) complete += 1;
+  }
+  document.querySelector("#onboarding-progress").textContent = `${complete} OF 4 READY`;
+  document.querySelector("#studio-readiness").textContent =
+    complete === 4 ? "Your studio is ready" : `${4 - complete} setup steps left`;
 }
 
 function localDateTimeOneHourAhead() {
@@ -114,14 +343,22 @@ function localDateTimeOneHourAhead() {
 function addDraft(draft) {
   const card = document.createElement("article");
   card.className = "panel draft-card";
+  card.dataset.draftId = draft.id;
+  card.dataset.platform = draft.content.platform;
   const head = document.createElement("div");
   head.className = "draft-card-head";
+  const selection = document.createElement("label");
+  selection.className = "draft-selection";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.setAttribute("aria-label", `Select ${platformNames[draft.content.platform]} draft`);
+  selection.append(checkbox, document.createTextNode("Select"));
   const title = document.createElement("h3");
   title.textContent = platformNames[draft.content.platform] || draft.content.platform;
   const format = document.createElement("span");
   format.className = "quiet-badge";
   format.textContent = draft.content.format;
-  head.append(title, format);
+  head.append(selection, title, format);
 
   const caption = document.createElement("p");
   caption.className = "caption";
@@ -153,6 +390,92 @@ function addDraft(draft) {
 
   const schedule = document.createElement("div");
   schedule.className = "schedule-controls";
+  const destinationControl = document.createElement("div");
+  destinationControl.className = "destination-control";
+  const destinationLabel = document.createElement("label");
+  destinationLabel.textContent = `Publish this ${platformNames[draft.content.platform]} post to`;
+  const destination = document.createElement("select");
+  destination.setAttribute("aria-label", `Select ${platformNames[draft.content.platform]} account`);
+  destination.required = true;
+  destination.disabled = true;
+  const loadingOption = document.createElement("option");
+  loadingOption.value = "";
+  loadingOption.textContent = "Loading connected accounts…";
+  destination.append(loadingOption);
+  const destinationHint = document.createElement("p");
+  destinationHint.className = "destination-hint";
+  destinationControl.append(destinationLabel, destination, destinationHint);
+  let tiktokInfo;
+  let tiktokInfoAccountId;
+  let tiktokSettings;
+  function updateDestinationOptions(accounts) {
+    const previousSelection = destination.value;
+    const connected = accounts.filter(
+      (item) => item.platform === draft.content.platform && item.connection_status === "connected"
+    );
+    destination.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = connected.length
+      ? "Choose a connected account"
+      : "No connected account — connect one below";
+    destination.append(placeholder);
+    for (const account of connected) {
+      const option = document.createElement("option");
+      option.value = account.id;
+      option.textContent = account.display_name || account.external_account_id;
+      destination.append(option);
+    }
+    destination.disabled = connected.length === 0;
+    if (connected.some((account) => account.id === previousSelection)) {
+      destination.value = previousSelection;
+    } else if (connected.length === 1) {
+      destination.value = connected[0].id;
+    }
+    destinationHint.textContent = connected.length > 1
+      ? "Choose the exact account that should receive this post."
+      : connected.length === 1
+        ? "This connected account will receive the scheduled post."
+        : "Connect the matching social account in the Connected accounts section.";
+  }
+  async function reloadDestinationOptions() {
+    const { items } = await api(
+      `/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/accounts`
+    );
+    updateDestinationOptions(items);
+    return items;
+  }
+  destination.addEventListener("change", () => {
+    tiktokInfo = undefined;
+    tiktokInfoAccountId = undefined;
+    if (tiktokSettings) {
+      tiktokSettings.remove();
+      tiktokSettings = undefined;
+    }
+  });
+  reloadDestinationOptions().catch((error) => {
+    destination.replaceChildren();
+    const failed = document.createElement("option");
+    failed.value = "";
+    failed.textContent = "Could not load accounts";
+    destination.append(failed);
+    destinationHint.textContent = error.message;
+  });
+
+  document.querySelector("#refresh-queue").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await loadQueue();
+      await updateOnboarding();
+      showMessage(statusMessage, "Publishing queue refreshed.");
+    } catch (error) {
+      showMessage(statusMessage, error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   const time = document.createElement("input");
   time.type = "datetime-local";
   time.value = localDateTimeOneHourAhead();
@@ -161,27 +484,31 @@ function addDraft(draft) {
   button.type = "button";
   button.className = "button primary";
   button.textContent = "Schedule";
-  let tiktokInfo;
-  let tiktokSettings;
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
+      if (draft.content.platform === "whatsapp") {
+        throw new Error("WhatsApp Status publishing is not supported; this draft can be copied for manual sharing.");
+      }
       if (!time.value || new Date(time.value) <= new Date()) {
         throw new Error("Choose a publishing time in the future.");
       }
-      const { items } = await api(
-        `/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/accounts`
-      );
+      const items = await reloadDestinationOptions();
       const account = items.find(
-        (item) => item.platform === draft.content.platform && item.connection_status === "connected"
+        (item) => item.id === destination.value
+          && item.platform === draft.content.platform
+          && item.connection_status === "connected"
       );
-      if (!account) throw new Error(`Connect a ${platformNames[draft.content.platform]} account first.`);
+      if (!account) {
+        throw new Error(`Choose a connected ${platformNames[draft.content.platform]} account before scheduling.`);
+      }
       let platformOptions = {};
       if (draft.content.platform === "tiktok") {
-        if (!tiktokInfo) {
+        if (!tiktokInfo || tiktokInfoAccountId !== account.id) {
           tiktokInfo = await api(
             `/api/social/accounts/${encodeURIComponent(account.id)}/creator-info?workspace_id=${encodeURIComponent(workspaceSelect.value)}`
           );
+          tiktokInfoAccountId = account.id;
           tiktokSettings = document.createElement("div");
           tiktokSettings.className = "tiktok-settings";
           const privacyLabel = document.createElement("label");
@@ -194,6 +521,9 @@ function addDraft(draft) {
             item.value = option;
             item.textContent = option.replaceAll("_", " ").toLowerCase();
             privacy.append(item);
+          }
+          if (!privacy.options.length) {
+            throw new Error("TikTok did not provide any allowed visibility settings for this account.");
           }
           const consentLabel = document.createElement("label");
           consentLabel.className = "consent-option";
@@ -236,13 +566,15 @@ function addDraft(draft) {
         },
       });
       button.textContent = "Scheduled ✓";
+      await loadQueue();
+      await updateOnboarding();
       showMessage(statusMessage, "Scheduled. The server worker will publish at the selected time.");
     } catch (error) {
       button.disabled = false;
       showMessage(statusMessage, error.message, true);
     }
   });
-  schedule.append(time, button);
+  schedule.append(destinationControl, time, button);
   card.append(schedule);
   drafts.prepend(card);
   document.querySelector("#draft-count").textContent =
@@ -317,6 +649,9 @@ document.querySelector("#signup-form").addEventListener("submit", async (event) 
       const session = await api("/api/auth/me");
       setAuthenticated(session.user?.email);
       await loadWorkspaces();
+      if (result.account_persistence === "process-memory") {
+        showMessage(statusMessage, result.message);
+      }
     } else {
       showMessage(authMessage, result.message || "Check your email to confirm your account.");
     }
@@ -325,6 +660,64 @@ document.querySelector("#signup-form").addEventListener("submit", async (event) 
   } finally {
     button.disabled = false;
   }
+});
+
+document.querySelector("#schedule-selected").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const selected = [...drafts.querySelectorAll(".draft-card")]
+    .filter((card) => card.querySelector(".draft-selection input").checked);
+  if (!selected.length) {
+    showMessage(statusMessage, "Select one or more drafts first.", true);
+    return;
+  }
+  button.disabled = true;
+  const results = await Promise.allSettled(selected.map(async (card) => {
+    const platform = card.dataset.platform;
+    if (platform !== "instagram") {
+      throw new Error(
+        platform === "tiktok"
+          ? "Schedule TikTok drafts individually after reviewing creator settings and consent."
+          : "WhatsApp Status publishing is not supported; this draft can be copied for manual sharing."
+      );
+    }
+    const destination = card.querySelector(".destination-control select").value;
+    const scheduledAt = card.querySelector('input[type="datetime-local"]').value;
+    if (!destination) throw new Error("Choose a connected account on each selected draft.");
+    if (!scheduledAt || new Date(scheduledAt) <= new Date()) {
+      throw new Error("Choose a future publishing time on each selected draft.");
+    }
+    const account = currentAccounts.find(
+      (item) => item.id === destination && item.platform === platform
+        && item.connection_status === "connected"
+    );
+    if (!account) throw new Error("A selected draft's account is no longer connected.");
+    await api("/api/queue", {
+      method: "POST",
+      body: {
+        workspace_id: workspaceSelect.value,
+        draft_id: card.dataset.draftId,
+        social_account_id: account.id,
+        scheduled_at: new Date(scheduledAt).toISOString(),
+        idempotency_key: crypto.randomUUID(),
+        platform_options: {},
+      },
+    });
+    card.querySelector(".schedule-controls button").textContent = "Scheduled ✓";
+    card.querySelector(".schedule-controls button").disabled = true;
+    card.querySelector(".draft-selection input").checked = false;
+  }));
+  const succeeded = results.filter((result) => result.status === "fulfilled").length;
+  const errors = results
+    .filter((result) => result.status === "rejected")
+    .map((result) => result.reason.message);
+  await loadQueue();
+  await updateOnboarding();
+  button.disabled = false;
+  showMessage(
+    statusMessage,
+    `${succeeded} scheduled; ${errors.length} not scheduled.${errors.length ? ` ${errors.join(" ")}` : ""}`,
+    errors.length > 0
+  );
 });
 
 document.querySelector("#logout").addEventListener("click", async () => {
@@ -353,12 +746,18 @@ document.querySelector("#new-workspace").addEventListener("click", async () => {
   }
 });
 
-workspaceSelect.addEventListener("change", () => loadBrandVoice().catch((error) => {
-  showMessage(statusMessage, error.message, true);
-}));
-workspaceSelect.addEventListener("change", () => loadConnections().catch((error) => {
-  showMessage(statusMessage, error.message, true);
-}));
+workspaceSelect.addEventListener("change", async () => {
+  try {
+    await loadBrandVoice();
+    await loadConnections();
+    await loadDrafts();
+    await loadQueue();
+    await loadFeedback();
+    await updateOnboarding();
+  } catch (error) {
+    showMessage(statusMessage, error.message, true);
+  }
+});
 
 document.querySelectorAll(".connect-button").forEach((button) => {
   button.addEventListener("click", async () => {
@@ -366,21 +765,11 @@ document.querySelectorAll(".connect-button").forEach((button) => {
       if (button.disabled) return;
       const config = await api("/api/config");
       if (config.mode === "mock") {
-        await api("/api/accounts/mock", {
-          method: "POST",
-          body: {
-            workspace_id: workspaceSelect.value,
-            platform: button.dataset.platform,
-            external_account_id: `demo-${button.dataset.platform}`,
-          },
-        });
-        await loadConnections();
-        showMessage(statusMessage, "Mock account connected. This does not publish to a real profile.");
-      } else {
-        window.location.assign(
-          `/api/social/${button.dataset.platform}/connect?workspace_id=${encodeURIComponent(workspaceSelect.value)}`
-        );
+        throw new Error("Real social account connections require Supabase mode and platform credentials.");
       }
+      window.location.assign(
+        `/api/social/${button.dataset.platform}/connect?workspace_id=${encodeURIComponent(workspaceSelect.value)}`
+      );
     } catch (error) {
       showMessage(statusMessage, error.message, true);
     }
@@ -391,14 +780,53 @@ document.querySelector("#save-voice").addEventListener("click", async () => {
   try {
     await api(`/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/brand-voice`, {
       method: "PUT",
-      body: { voice_name: "My brand voice", tone: document.querySelector("#voice-tone").value },
+      body: {
+        voice_name: document.querySelector("#voice-name").value.trim() || "Default",
+        tone: document.querySelector("#voice-tone").value,
+        settings: currentVoice.settings || {},
+      },
     });
+    await loadBrandVoice();
+    await updateOnboarding();
     showMessage(statusMessage, "Brand voice saved for this workspace.");
   } catch (error) {
     showMessage(statusMessage, error.message, true);
   }
 });
 
+document.querySelector("#brand-presets").addEventListener("change", (event) => {
+  const preset = (currentVoice.settings?.presets || [])
+    .find((item) => item.name === event.currentTarget.value);
+  if (!preset) return;
+  document.querySelector("#voice-name").value = preset.name;
+  document.querySelector("#voice-tone").value = preset.tone;
+});
+
+document.querySelector("#save-preset").addEventListener("click", async () => {
+  const name = window.prompt("Name this brand voice preset")?.trim();
+  if (!name) return;
+  try {
+    const presets = currentVoice.settings?.presets || [];
+    const updated = [
+      ...presets.filter((preset) => preset.name.toLowerCase() !== name.toLowerCase()),
+      { name, tone: document.querySelector("#voice-tone").value },
+    ];
+    await api(`/api/workspaces/${encodeURIComponent(workspaceSelect.value)}/brand-voice`, {
+      method: "PUT",
+      body: {
+        voice_name: name,
+        tone: document.querySelector("#voice-tone").value,
+        settings: { ...(currentVoice.settings || {}), presets: updated },
+      },
+    });
+    await loadBrandVoice();
+    document.querySelector("#brand-presets").value = name;
+    await updateOnboarding();
+    showMessage(statusMessage, `Saved “${name}” as a brand voice preset.`);
+  } catch (error) {
+    showMessage(statusMessage, error.message, true);
+  }
+});
 document.querySelector("#generate-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const selectedPlatforms = [...document.querySelectorAll('input[name="platform"]:checked')]
@@ -441,7 +869,8 @@ document.querySelector("#generate-form").addEventListener("submit", async (event
         goal: document.querySelector("#goal").value,
       },
     });
-    result.forEach(addDraft);
+    await loadDrafts();
+    await updateOnboarding();
     showMessage(statusMessage, `${result.length} draft${result.length === 1 ? "" : "s"} ready for your review.`);
   } catch (error) {
     showMessage(statusMessage, error.message, true);
@@ -453,9 +882,34 @@ document.querySelector("#generate-form").addEventListener("submit", async (event
 async function initialize() {
   if (isFilePreview) return;
   try {
+    const authConfig = await api("/api/auth/config", { retryAuth: false });
+    if (authConfig.account_persistence === "process-memory") {
+      authStorageNote.textContent =
+        "This server is in local mock mode. Accounts are kept only in memory, are not saved to Supabase, and are lost when the server restarts. Configure APP_MODE=supabase and valid Supabase credentials for persistent accounts.";
+      authStorageNote.hidden = false;
+      mockAuthNote.hidden = false;
+    } else if (!authConfig.configured) {
+      authStorageNote.textContent =
+        "Supabase is not configured yet. Sign-up and sign-in need SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, and TOKEN_ENCRYPTION_KEY in the server environment.";
+      authStorageNote.hidden = false;
+    } else if (!authConfig.ai_generation) {
+      authStorageNote.textContent =
+        "Account storage is ready. Add OPENAI_API_KEY on the server to enable real AI draft generation.";
+      authStorageNote.hidden = false;
+    }
+  } catch (error) {
+    authStorageNote.textContent = `Could not verify account storage mode: ${error.message}`;
+    authStorageNote.hidden = false;
+  }
+  try {
     const session = await api("/api/auth/me");
     setAuthenticated(session.user?.email);
     await loadWorkspaces();
+    const connectedPlatform = new URLSearchParams(window.location.search).get("social_connected");
+    if (connectedPlatform && platformNames[connectedPlatform]) {
+      showMessage(statusMessage, `${platformNames[connectedPlatform]} account connected. Select it as the destination when scheduling.`);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   } catch {
     authView.hidden = false;
     appShell.hidden = true;

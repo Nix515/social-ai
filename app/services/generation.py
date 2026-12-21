@@ -1,5 +1,7 @@
+import json
 from typing import Protocol
 
+import httpx
 from pydantic import ValidationError
 
 from app.schemas import DraftContent, HookStructure
@@ -18,6 +20,78 @@ class GenerationProvider(Protocol):
 
 class GenerationError(Exception):
     pass
+
+
+class OpenAIGenerator:
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "gpt-4o-mini",
+        timeout_seconds: float = 60,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ):
+        self.api_key = api_key
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+        self.transport = transport
+
+    async def generate(
+        self,
+        source_text: str,
+        platform: str,
+        goal: str,
+        repair: str | None = None,
+        context: dict | None = None,
+    ) -> str:
+        request_body = {
+            "model": self.model,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Create useful, platform-native social content. Return only a JSON "
+                        "object matching this schema; do not invent trend data or promise "
+                        "unsupported publishing capabilities:\n"
+                        f"{json.dumps(DraftContent.model_json_schema(), ensure_ascii=True)}"
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Platform: {platform}\nGoal: {goal}\n"
+                        f"Brand, trend, and learning context: {context or {}}\n"
+                        f"Source idea: {source_text}\n"
+                        + (f"Repair the previous response using these validation issues: {repair}" if repair else "")
+                    ),
+                },
+            ],
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds, transport=self.transport
+            ) as client:
+                response = await client.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json=request_body,
+                )
+        except httpx.HTTPError as exc:
+            raise GenerationError("AI generation provider is unavailable") from exc
+        if response.status_code in {401, 403}:
+            raise GenerationError("AI provider credentials are invalid or lack permission")
+        if response.status_code == 429:
+            raise GenerationError("AI provider rate limit reached; retry in a moment")
+        if response.is_error:
+            raise GenerationError(f"AI provider returned HTTP {response.status_code}")
+        try:
+            payload = response.json()
+            content = payload["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise GenerationError("AI provider returned an invalid response") from exc
+        if not isinstance(content, str) or not content:
+            raise GenerationError("AI provider returned an empty draft")
+        return content
 
 
 class MockGenerator:

@@ -32,6 +32,7 @@
           <button id="open-signin" class="button secondary" type="button">Sign in</button>
           <button id="open-signup" class="button primary" type="button">Create account <span>→</span></button>
         </div>
+        <p id="auth-storage-note" class="auth-note" role="status" hidden></p>
         <p class="auth-note">Sign in or create an account to continue. No guest access. Platform publishing depends on connected accounts and approved platform access.</p>
         <nav class="landing-legal" aria-label="Legal information">
           <a href="/terms">Terms of Service</a>
@@ -60,7 +61,7 @@
       </form>
       <form id="signup-form" class="auth-form" hidden>
         <h2>Create your account</h2>
-        <p class="muted">Your private workspace is ready after registration.</p>
+        <p class="muted">Your workspace will be ready after your account is created.</p>
         <label for="signup-name">Name <span class="optional">optional</span></label>
         <input id="signup-name" autocomplete="name" maxlength="160">
         <label for="signup-email">Email</label>
@@ -70,6 +71,7 @@
         <button class="button primary wide" type="submit">Create account <span>→</span></button>
       </form>
       <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+      <p id="mock-auth-note" class="auth-note" hidden>Local mock accounts are temporary and are not saved to Supabase.</p>
       <p class="auth-note">You must be signed in to create drafts, connect accounts, or schedule posts.</p>
     </dialog>
 
@@ -100,8 +102,21 @@
             <h1>Good ideas travel.</h1>
             <p class="muted">Shape one thought into content that feels native everywhere.</p>
           </div>
-          <div class="today-badge"><span class="live-dot"></span> Your studio is ready</div>
+          <div class="today-badge"><span class="live-dot"></span><span id="studio-readiness">Setup in progress</span></div>
         </header>
+
+        <section id="onboarding" class="panel onboarding-panel">
+          <div class="section-heading">
+            <div><p class="step-label">GET STARTED</p><h2>Your setup checklist</h2></div>
+            <span id="onboarding-progress" class="quiet-badge">0 OF 4 READY</span>
+          </div>
+          <ol class="onboarding-steps">
+            <li data-onboarding-step="voice"><a href="#brand-voice">Set your brand voice</a><span>Personalize every draft.</span></li>
+            <li data-onboarding-step="account"><a href="#connections">Connect a publishing account</a><span>Choose where posts will go.</span></li>
+            <li data-onboarding-step="draft"><a href="#create">Create and review a draft</a><span>Nothing publishes without your review.</span></li>
+            <li data-onboarding-step="schedule"><a href="#schedule">Schedule your first post</a><span>See status and retries in the queue.</span></li>
+          </ol>
+        </section>
 
         <section id="create" class="panel create-panel">
           <div class="section-heading">
@@ -136,7 +151,7 @@
               <div class="platform-options">
                 <label class="platform-option"><input type="checkbox" name="platform" value="instagram" checked><span class="platform-icon instagram">◎</span> Instagram</label>
                 <label class="platform-option"><input type="checkbox" name="platform" value="tiktok"><span class="platform-icon tiktok">♪</span> TikTok</label>
-                <label class="platform-option"><input type="checkbox" name="platform" value="whatsapp"><span class="platform-icon whatsapp">◔</span> WhatsApp</label>
+                <label class="platform-option"><input type="checkbox" name="platform" value="whatsapp"><span class="platform-icon whatsapp">◔</span> WhatsApp <span class="optional">draft only</span></label>
               </div>
             </div>
             <div class="form-footer">
@@ -147,7 +162,8 @@
         </section>
 
         <section id="drafts-section" class="content-section">
-          <div class="section-heading"><div><p class="step-label">02 / REVIEW & REFINE</p><h2>Your drafts</h2></div><span id="draft-count" class="quiet-badge">0 DRAFTS</span></div>
+          <div class="section-heading"><div><p class="step-label">02 / REVIEW & REFINE</p><h2>Your drafts</h2></div><div class="draft-actions"><span id="draft-count" class="quiet-badge">0 DRAFTS</span><button id="schedule-selected" class="button secondary" type="button">Schedule selected</button></div></div>
+          <p class="hint">Batch scheduling supports Instagram drafts and uses each selected draft's account and time. Schedule TikTok individually to review privacy and consent; WhatsApp drafts are for manual sharing.</p>
           <div id="drafts" class="draft-grid"><div class="empty-state"><span class="empty-icon">✳</span><h3>Your next idea starts here</h3><p>Drafts will appear here, ready for your review.</p></div></div>
         </section>
 
@@ -155,20 +171,37 @@
           <section id="connections" class="panel compact-panel">
             <p class="step-label">CHANNELS</p><h2>Connected accounts</h2>
             <p class="muted">Connect accounts securely to prepare scheduled publishing.</p>
-            <div class="connection-row"><span class="platform-icon instagram">◎</span><span>Instagram</span><span class="connection-status">Not connected</span><button type="button" class="connect-button" data-platform="instagram">Connect</button></div>
-            <div class="connection-row"><span class="platform-icon tiktok">♪</span><span>TikTok</span><span class="connection-status">Not connected</span><button type="button" class="connect-button" data-platform="tiktok">Connect</button></div>
+            <div class="connection-row">
+              <span class="platform-icon instagram">◎</span><span>Instagram</span>
+              <button type="button" class="connect-button" data-platform="instagram">Connect</button>
+              <div class="connection-accounts" data-platform-accounts="instagram"><span class="connection-status">No account connected</span></div>
+            </div>
+            <div class="connection-row">
+              <span class="platform-icon tiktok">♪</span><span>TikTok</span>
+              <button type="button" class="connect-button" data-platform="tiktok">Connect</button>
+              <div class="connection-accounts" data-platform-accounts="tiktok"><span class="connection-status">No account connected</span></div>
+            </div>
             <p class="hint">OAuth apps and platform review are required before live publishing.</p>
           </section>
           <section id="brand-voice" class="panel compact-panel">
             <p class="step-label">YOUR POINT OF VIEW</p><h2>Brand voice</h2>
+            <label for="voice-name">Preset name</label>
+            <input id="voice-name" maxlength="120" value="Default">
             <label for="voice-tone">How should your content sound?</label>
             <textarea id="voice-tone" rows="3" placeholder="Warm, direct, curious…"></textarea>
-            <button id="save-voice" class="button secondary" type="button">Save voice</button>
+            <label for="brand-presets">Saved presets</label>
+            <select id="brand-presets"><option value="">Choose a saved voice</option></select>
+            <div class="brand-actions"><button id="save-voice" class="button secondary" type="button">Save voice</button><button id="save-preset" class="button secondary" type="button">Save as preset</button></div>
           </section>
         </div>
-        <section id="schedule" class="panel compact-panel schedule-note">
-          <div><p class="step-label">03 / PUBLISH ON YOUR TERMS</p><h2>Scheduled publishing</h2><p class="muted">Your account must be connected and the platform must approve the required publishing permission. Scheduling is processed by the server, so you don't have to be online.</p></div>
-          <span class="quiet-badge">SERVER-SIDE QUEUE</span>
+        <section id="schedule" class="panel compact-panel">
+          <div class="section-heading"><div><p class="step-label">03 / PUBLISH ON YOUR TERMS</p><h2>Publishing calendar</h2></div><div class="draft-actions"><span id="queue-count" class="quiet-badge">0 POSTS</span><button id="refresh-queue" class="button secondary" type="button">Refresh</button></div></div>
+          <p class="muted">Scheduled posts are processed by the server while you are offline. Failed posts show the error and can be retried.</p>
+          <div id="queue-items" class="queue-list"><p class="empty-state">Your scheduled posts will appear here.</p></div>
+        </section>
+        <section id="insights" class="panel compact-panel insights-panel">
+          <div class="section-heading"><div><p class="step-label">LEARN & IMPROVE</p><h2>What is performing</h2></div><a id="feedback-export" class="button secondary" href="#">Export results</a></div>
+          <div id="feedback-items"><p class="empty-state">Performance insights will appear after your posts collect metrics.</p></div>
         </section>
         <p id="status" class="message" role="status" aria-live="polite"></p>
         <footer>Social Studio · You stay in control of what gets published. · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></footer>

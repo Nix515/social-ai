@@ -4,7 +4,7 @@ An adapter-driven foundation for creating, scheduling, and measuring social cont
 
 > **Integration status:** Mock mode is local-only. Instagram/TikTok OAuth and a limited real publishing adapter are implemented, but real production operation still requires your own registered/approved apps, credentials, production HTTPS callback registration, and end-to-end account testing. The live publisher supports Instagram Reels and TikTok video Direct Post only. TikTok requires an explicit per-post consent and privacy choice and may be private-only before app audit. WhatsApp Status publishing is not supported. See [platform constraints](docs/PLATFORM_INTEGRATIONS.md).
 
-> **Generation/media status:** Draft generation currently uses a deterministic development provider, not a production LLM. Uploaded media is stored, but automatic transcription, clipping, subtitle rendering, and platform-specific media transformation are not wired into draft generation. No trend source is enabled by default. Configure and validate these providers before advertising them as available features.
+> **Generation/media status:** Real draft generation uses the OpenAI API when `OPENAI_API_KEY` is configured; explicit mock test mode uses a deterministic generator. Uploaded media is stored, but automatic transcription, clipping, subtitle rendering, and platform-specific media transformation are not wired into draft generation. No trend source is enabled by default. Configure and validate these providers before advertising them as available features.
 
 ## Architecture
 
@@ -47,7 +47,9 @@ Copy-Item .env.example .env
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Open the address exposed by the app host on port `8000`. Health is available at `/healthz`; readiness is `/readyz`. Mock login uses `MOCK_LOGIN_EMAIL` and `MOCK_LOGIN_PASSWORD` from `.env.example`. The login page lets the user choose sign-in or account creation; there is no guest mode, and workspace/content requests are rejected until authenticated. Mock-created accounts are kept only in process memory for local testing and are erased on restart; use Supabase mode for persistent accounts.
+Open the address exposed by the app host on port `8000`. Health is available at `/healthz`; readiness is `/readyz`. The default is Supabase mode; without credentials the dashboard explains what must be configured, sign-up/login return a clear service-unavailable error, and `/readyz` stays unavailable. To use real accounts, configure Supabase/Auth/Storage as below before inviting users. `APP_MODE=mock` is for tests only: accounts are process-local, erased on restart, and cannot connect or publish to real accounts.
+
+Copy `.env.example` to `.env`, keep `APP_MODE=supabase` and `APP_ENV=development`, and fill in real Supabase values for local development. Blank provider credentials deliberately keep those integrations unavailable rather than simulating production behavior. Never commit `.env` or put server credentials in browser code.
 
 For optional faster-whisper transcription support, install `python -m pip install -e ".[media]"`.
 
@@ -66,13 +68,17 @@ The public [Terms of Service](app/static/terms.html) and [Privacy Notice](app/st
 2. For local Supabase, run `supabase start` then `supabase db reset`; update `site_url` and `additional_redirect_urls` in `supabase/config.toml` to the host you use to access the dashboard. For a hosted project, run `supabase link --project-ref <project-ref>` then `supabase db push`. The versioned migration is in `supabase/migrations/`.
 3. Create a private Storage bucket named `social-assets`. Apply equivalent workspace-membership policies before exposing it to clients; uploads in this starter are routed through the server.
 4. Configure Auth email confirmation, password rules, SMTP for production, allowed site/redirect URLs, and any desired social login providers in Supabase Auth.
-5. Set `APP_MODE=supabase`, `APP_ENV=production`, `APP_PUBLIC_URL` (the public HTTPS origin), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `TOKEN_ENCRYPTION_KEY` only in the server environment. The service role bypasses RLS; never put it in dashboard code. Generate the 32-byte encryption key locally; keep it in a secrets manager and back it up securely.
-6. User email/password login, signup, refresh, and logout are handled by Supabase Auth. The API stores auth tokens in HttpOnly cookies, checks workspace membership, and uses same-origin checks for production cookie-authenticated writes.
+5. Set `APP_MODE=supabase`, `APP_ENV=production`, `APP_PUBLIC_URL` (the public HTTPS origin), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`, and `OPENAI_API_KEY` only in the server environment. The service role bypasses RLS; never put it in dashboard code. Generate the 32-byte encryption key locally; keep it in a secrets manager and back it up securely.
+6. User email/password login, signup, refresh, and logout are handled by Supabase Auth. The API stores auth tokens in HttpOnly cookies, checks workspace membership, and uses same-origin checks for production cookie-authenticated writes. Real draft generation uses the configured OpenAI model and validates/repairs content against the shared schema.
+
+Supabase users are listed under **Authentication → Users** (`auth.users`); this project stores their companion display names in `public.profiles`, not in a `public.users` table.
 
 ## OAuth and platform setup
 
-- **Meta / Instagram:** Create a Meta app, add Instagram Login/API products, register `INSTAGRAM_REDIRECT_URI`, configure testers/business eligibility, and request `instagram_business_basic` and `instagram_business_content_publish`. Set `META_APP_ID` and `META_APP_SECRET`. Review/advanced access approval is required for public users. Live publishing currently supports Reels only.
-- **TikTok:** Register an app, add Login Kit and Content Posting API, enable Direct Post, register the exact HTTPS `TIKTOK_REDIRECT_URI`, and request `user.info.basic`, `video.publish`, and `video.upload`. Set `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`. Complete the Content Posting API audit before expecting public visibility.
+- **These are not users’ social passwords.** Users click **Connect** and sign in on the official Instagram or TikTok authorization page. The platform returns to the configured callback with a short-lived code; the server exchanges it for scoped tokens, encrypts those tokens, and associates the platform account ID with the user's workspace. The user can then select that exact connected account in the draft's **Publish this post to** field.
+- **Meta / Instagram:** Create a Meta app, add Instagram Login/API products, configure your public host, and register the exact `INSTAGRAM_REDIRECT_URI` as `https://YOUR_DOMAIN/api/oauth/callback/instagram`. Request `instagram_business_basic` and `instagram_business_content_publish`. Set `META_APP_ID` and `META_APP_SECRET`. Review/advanced access approval is required for public users. Live publishing currently supports Reels only.
+- **TikTok:** Register an app, add Login Kit and Content Posting API, enable Direct Post, configure your public host, and register the exact `TIKTOK_REDIRECT_URI` as `https://YOUR_DOMAIN/api/oauth/callback/tiktok`. Request `user.info.basic`, `video.publish`, and `video.upload`. Set `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`. Complete the Content Posting API audit before expecting public visibility.
+- Copy `.env.example` to `.env` and replace `YOUR_DOMAIN`, project/app identifiers, and server-only secret placeholders. The callback URL in `.env` must exactly match the callback registered in the Meta/TikTok developer consoles. OAuth will not connect real accounts until those apps and credentials are configured.
 - **WhatsApp Business:** Cloud API messaging is not general Status publishing; a messaging integration is not configured in this deployment.
 - The app encrypts social access/refresh tokens using the server-side key before storing them. Never log tokens, authorization headers, OAuth callback query values, or webhook secrets.
 
@@ -81,7 +87,7 @@ The public [Terms of Service](app/static/terms.html) and [Privacy Notice](app/st
 1. Configure Supabase/Auth/Storage as above and register the two HTTPS OAuth callback URLs:
    - `https://YOUR-DOMAIN/api/oauth/callback/instagram`
    - `https://YOUR-DOMAIN/api/oauth/callback/tiktok`
-2. Set all production secrets in a managed secret store or a protected `.env` file on the host. Do not commit `.env`.
+2. Copy `.env.example` to `.env`, replace every placeholder, then set production secrets in a managed secret store or protected `.env` file on the host. Do not commit `.env`.
 3. Replace the `social-studio.example` placeholders in `APP_PUBLIC_URL`, `INSTAGRAM_REDIRECT_URI`, and `TIKTOK_REDIRECT_URI` with your registered public HTTPS host, exactly matching the app registrations. Add TLS termination at a managed load balancer/reverse proxy.
 4. Apply the migration before starting the application:
 
