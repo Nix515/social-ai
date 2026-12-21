@@ -221,3 +221,18 @@ def test_mock_signup_creates_account_then_supports_signin_and_signout():
         assert signin.status_code == 200
         assert signin.json()["authenticated"] is True
         assert client.get("/api/auth/me").json()["authenticated"] is True
+
+
+def test_legal_pages_are_public_and_linked():
+    app = create_app(Settings(app_mode="mock"), repository=MemoryRepository())
+    with TestClient(app) as client:
+        terms = client.get("/terms")
+        privacy = client.get("/privacy")
+
+    assert terms.status_code == 200
+    assert "Terms of Service" in terms.text
+    assert "/privacy" in terms.text
+    assert "[LEGAL ENTITY NAME]" in terms.text
+    assert privacy.status_code == 200
+    assert "Privacy Notice" in privacy.text
+    assert "[PRIVACY CONTACT EMAIL]" in privacy.text

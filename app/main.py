@@ -324,6 +324,14 @@ def create_app(settings: Settings | None = None, repository=None) -> FastAPI:
     async def dashboard_script():
         return FileResponse(Path(__file__).parent / "static" / "app.js")
 
+    @application.get("/terms", include_in_schema=False)
+    async def terms_page():
+        return FileResponse(Path(__file__).parent / "static" / "terms.html")
+
+    @application.get("/privacy", include_in_schema=False)
+    async def privacy_page():
+        return FileResponse(Path(__file__).parent / "static" / "privacy.html")
+
     @application.get("/healthz")
     async def health():
         return {"status": "ok"}

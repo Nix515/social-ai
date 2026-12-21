@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111916">
+    <title>Privacy Notice · Social Studio</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body class="legal-body">
+    <main class="legal-page">
+      <nav class="legal-nav" aria-label="Legal navigation">
+        <a class="brand legal-brand" href="/"><span class="brand-mark small">S</span><span>social<span class="brand-light">studio</span></span></a>
+        <div><a href="/terms">Terms</a><a href="/">Home</a></div>
+      </nav>
+      <article>
+        <p class="step-label">SOCIAL STUDIO · LEGAL</p>
+        <h1>Privacy Notice</h1>
+        <p class="legal-meta">Effective date: December 21, 2026 · Version 1.0</p>
+        <aside class="legal-draft"><strong>Publication checklist:</strong> This draft contains bracketed fields and describes the current application design. The operator must verify actual providers, locations, retention settings, and legal obligations, then obtain privacy/legal review before publication.</aside>
+
+        <h2>1. Who is responsible</h2>
+        <p><strong>[LEGAL ENTITY NAME]</strong>, at <strong>[BUSINESS ADDRESS]</strong>, is responsible for personal information processed through Social Studio (“we,” “us,” or “Operator”). Contact our privacy team at <a href="mailto:[PRIVACY CONTACT EMAIL]">[PRIVACY CONTACT EMAIL]</a>.</p>
+
+        <h2>2. Information we process</h2>
+        <ul>
+          <li><strong>Account and workspace information:</strong> email address, account identifier, optional display name, workspace names, membership, and brand-voice settings.</li>
+          <li><strong>Content and media:</strong> ideas, briefs, captions, drafts, hashtags, scheduling choices, and files you upload. The application stores uploaded assets and their metadata in the configured Supabase Storage bucket and database.</li>
+          <li><strong>Connected social-account information:</strong> platform and account identifiers, display name, granted scopes, connection status, token expiry, and access/refresh tokens. The application encrypts platform tokens before saving them in the database; encryption depends on the operator’s server-side key configuration.</li>
+          <li><strong>Publishing and performance information:</strong> scheduled jobs, publish identifiers and status, errors needed to operate the queue, and metrics made available by the connected platform.</li>
+          <li><strong>Technical and security information:</strong> request correlation identifiers and operational logs used for reliability, troubleshooting, and security. The operator controls the host’s logging, retention, and monitoring configuration.</li>
+        </ul>
+
+        <h2>3. How we use information</h2>
+        <p>We use information to create and administer accounts and workspaces; store and display your content; generate drafts; process uploads; connect accounts; carry out posts you schedule; retrieve available performance metrics; provide support; secure and maintain the Service; and meet legal obligations.</p>
+        <p>The current starter uses a deterministic development content generator and has no trend provider configured by default. If an operator enables an external AI, transcription, media-processing, or trend provider, submitted content may be sent to that provider to perform the requested feature. The operator must identify those providers and their retention and training practices here before enabling them for users.</p>
+
+        <h2>4. Connected platforms and sharing</h2>
+        <p>When you connect a social account or schedule a post, we send the information needed for that action to the platform you selected, under the permissions you granted. The platform may return account details, publish status, or metrics. Platform processing is governed by that platform’s own privacy notice and terms.</p>
+        <p>We use Supabase for authentication, database, and storage functionality in the configured deployment. Information may also be processed by the hosting, security, and support providers selected by the operator. We do not configure a trend provider or external content-generation model by default. The operator must list actual subprocessors, service purposes, and processing locations here before production launch.</p>
+        <p>We may disclose information when required by law, to protect users or the Service, or in connection with a corporate restructuring, subject to applicable law and appropriate safeguards.</p>
+
+        <h2>5. Cookies and session security</h2>
+        <p>The web application uses essential HttpOnly cookies for authentication sessions and temporary cookies for social-account authorization. These cookies support sign-in, session renewal, and secure OAuth flows. The starter does not configure advertising cookies. The hosting operator should disclose any additional analytics, monitoring, or cookie tools it enables.</p>
+
+        <h2>6. Retention and deletion</h2>
+        <p>Information is retained for as long as needed to provide the Service, maintain scheduled publishing and performance records, comply with legal obligations, resolve disputes, and protect the Service. Exact retention periods depend on the operator’s database, storage, backup, and log configuration and must be specified by the operator before production use.</p>
+        <p>The current application does not provide a complete self-service account and content deletion workflow. To request access, correction, export, or deletion, contact <a href="mailto:[PRIVACY CONTACT EMAIL]">[PRIVACY CONTACT EMAIL]</a>. We will respond as required by applicable law. Deletion from the Service does not remove a post already published to a third-party platform; contact that platform for platform-held data. Backups and legal records may persist for a limited period where permitted or required by law.</p>
+
+        <h2>7. International processing</h2>
+        <p>Your information may be processed in the countries where the operator and its providers operate. The operator must identify relevant regions and implement any legally required transfer safeguards for its deployment.</p>
+
+        <h2>8. Your privacy rights</h2>
+        <p>Depending on where you live, you may have rights to access, correct, delete, export, restrict, or object to certain processing, and to withdraw consent where processing relies on consent. You may also complain to your local privacy regulator. Contact <a href="mailto:[PRIVACY CONTACT EMAIL]">[PRIVACY CONTACT EMAIL]</a> to make a request. We may need to verify your identity and will respond within applicable legal timeframes.</p>
+
+        <h2>9. Children</h2>
+        <p>The Service is not intended for people who are below the minimum age permitted to use it under the laws that apply to them. If you believe a child has provided personal information, contact us at <a href="mailto:[PRIVACY CONTACT EMAIL]">[PRIVACY CONTACT EMAIL]</a>.</p>
+
+        <h2>10. Security</h2>
+        <p>We use safeguards intended to protect information, including workspace access controls, authenticated API requests, and encryption of connected-platform tokens at rest in the application. No system can be guaranteed completely secure. Operators must protect and rotate server secrets, secure backups, restrict service-role credentials, configure TLS, and promptly assess security incidents.</p>
+
+        <h2>11. Changes and contact</h2>
+        <p>We may update this Notice as the Service or applicable law changes. We will revise the effective date above and provide notice where required. For privacy questions or requests, contact <strong>[PRIVACY CONTACT EMAIL]</strong> or write to <strong>[BUSINESS ADDRESS]</strong>.</p>
+      </article>
+      <footer class="legal-footer"><a href="terms.html">Terms of Service</a><a href="privacy.html" aria-current="page">Privacy Notice</a></footer>
+    </main>
+  </body>
+</html>

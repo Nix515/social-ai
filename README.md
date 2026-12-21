@@ -60,6 +60,8 @@ python scripts/smoke.py
 
 ## Supabase setup
 
+The public [Terms of Service](app/static/terms.html) and [Privacy Notice](app/static/privacy.html) are drafts with required operator placeholders. Replace the legal entity, contact, jurisdiction, and deployment-specific data-retention/provider details and obtain qualified legal review before production use.
+
 1. Create a Supabase project and configure email/password and any desired OAuth providers under **Authentication → Providers**.
 2. For local Supabase, run `supabase start` then `supabase db reset`; update `site_url` and `additional_redirect_urls` in `supabase/config.toml` to the host you use to access the dashboard. For a hosted project, run `supabase link --project-ref <project-ref>` then `supabase db push`. The versioned migration is in `supabase/migrations/`.
 3. Create a private Storage bucket named `social-assets`. Apply equivalent workspace-membership policies before exposing it to clients; uploads in this starter are routed through the server.
