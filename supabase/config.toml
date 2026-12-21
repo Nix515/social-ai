@@ -1,0 +1,12 @@
+project_id = "social-automation"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "https://social-studio.example"
+additional_redirect_urls = ["https://social-studio.example"]
