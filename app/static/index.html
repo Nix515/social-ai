@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111916">
+    <title>Social Studio</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <section id="auth-view" class="auth-layout">
+      <div class="auth-brand">
+        <div class="brand-mark">S</div>
+        <p class="eyebrow">SOCIAL STUDIO</p>
+        <h1>Your ideas,<br>in every format.</h1>
+        <p>Plan and prepare content for every channel from one calm, focused workspace.</p>
+        <div class="auth-preview">
+          <span class="preview-dot"></span>
+          <span>Draft once. Shape it for every audience.</span>
+        </div>
+      </div>
+      <div class="welcome-panel">
+        <p class="step-label">ONE WORKSPACE, EVERY CHANNEL</p>
+        <h2>From first thought to scheduled post.</h2>
+        <p class="welcome-copy">Create platform-tailored drafts, connect supported social accounts, and schedule posts to publish while you are away.</p>
+        <ul class="welcome-features">
+          <li><span>01</span><div><strong>Create</strong><small>Turn a brief into drafts for Instagram, TikTok, and WhatsApp.</small></div></li>
+          <li><span>02</span><div><strong>Connect</strong><small>Keep social credentials protected and tied to your workspace.</small></div></li>
+          <li><span>03</span><div><strong>Schedule</strong><small>Choose a time; the server worker handles the queue.</small></div></li>
+        </ul>
+        <div class="auth-actions">
+          <button id="open-signin" class="button secondary" type="button">Sign in</button>
+          <button id="open-signup" class="button primary" type="button">Create account <span>→</span></button>
+        </div>
+        <p class="auth-note">Sign in or create an account to continue. No guest access. Platform publishing depends on connected accounts and approved platform access.</p>
+      </div>
+    </section>
+
+    <dialog id="auth-dialog" class="auth-dialog" aria-label="Account access">
+      <div class="auth-dialog-head">
+        <span class="brand-mark small">S</span>
+        <button id="close-auth" class="dialog-close" type="button" aria-label="Close sign-in dialog">×</button>
+      </div>
+      <div class="auth-tabs" role="tablist" aria-label="Choose an account action">
+        <button id="login-tab" class="tab active" type="button" role="tab" aria-selected="true">Sign in</button>
+        <button id="signup-tab" class="tab" type="button" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <h2>Welcome back</h2>
+        <p class="muted">Sign in to open your content workspace.</p>
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" autocomplete="email" required>
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" autocomplete="current-password" minlength="8" required>
+        <button class="button primary wide" type="submit">Sign in <span>→</span></button>
+      </form>
+      <form id="signup-form" class="auth-form" hidden>
+        <h2>Create your account</h2>
+        <p class="muted">Your private workspace is ready after registration.</p>
+        <label for="signup-name">Name <span class="optional">optional</span></label>
+        <input id="signup-name" autocomplete="name" maxlength="160">
+        <label for="signup-email">Email</label>
+        <input id="signup-email" type="email" autocomplete="email" required>
+        <label for="signup-password">Password</label>
+        <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="button primary wide" type="submit">Create account <span>→</span></button>
+      </form>
+      <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+      <p class="auth-note">You must be signed in to create drafts, connect accounts, or schedule posts.</p>
+    </dialog>
+
+    <div id="app-shell" class="app-shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Social Studio home">
+          <span class="brand-mark small">S</span><span>social<span class="brand-light">studio</span></span>
+        </a>
+        <p class="side-label">WORKSPACE</p>
+        <label class="sr-only" for="workspace">Current workspace</label>
+        <select id="workspace" class="workspace-select"></select>
+        <button id="new-workspace" class="sidebar-link" type="button">＋ <span>New workspace</span></button>
+        <p class="side-label nav-label">YOUR STUDIO</p>
+        <a class="sidebar-link active" href="#create">◈ <span>Create content</span></a>
+        <a class="sidebar-link" href="#connections">◎ <span>Connected accounts</span></a>
+        <a class="sidebar-link" href="#brand-voice">✳ <span>Brand voice</span></a>
+        <a class="sidebar-link" href="#schedule">◷ <span>Publishing queue</span></a>
+        <div class="sidebar-bottom">
+          <span id="user-email" class="user-email"></span>
+          <button id="logout" class="sidebar-link" type="button">↪ <span>Sign out</span></button>
+        </div>
+      </aside>
+
+      <main class="dashboard">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">YOUR CONTENT WORKSPACE</p>
+            <h1>Good ideas travel.</h1>
+            <p class="muted">Shape one thought into content that feels native everywhere.</p>
+          </div>
+          <div class="today-badge"><span class="live-dot"></span> Your studio is ready</div>
+        </header>
+
+        <section id="create" class="panel create-panel">
+          <div class="section-heading">
+            <div><p class="step-label">01 / START WITH AN IDEA</p><h2>What are we creating?</h2></div>
+            <span class="quiet-badge">DRAFTS ARE PRIVATE</span>
+          </div>
+          <form id="generate-form">
+            <div class="field-grid">
+              <div class="field">
+                <label for="idea-title">Give it a name</label>
+                <input id="idea-title" maxlength="180" placeholder="e.g. Our new morning ritual">
+              </div>
+              <div class="field">
+                <label for="goal">What should it do?</label>
+                <select id="goal">
+                  <option value="engagement">Start a conversation</option>
+                  <option value="education">Teach something useful</option>
+                  <option value="awareness">Build awareness</option>
+                  <option value="conversion">Drive sign-ups or sales</option>
+                </select>
+              </div>
+            </div>
+            <label for="idea">The idea, notes, or rough script</label>
+            <textarea id="idea" rows="6" maxlength="50000" required placeholder="Write the messy first version. Add the one thing you want people to remember…"></textarea>
+            <div class="field">
+              <label for="media-file">Add a photo or video <span class="optional">optional · up to your server's upload limit</span></label>
+              <input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
+              <p class="hint">A text brief can be used alongside media. Transcription and auto-editing need a configured media worker.</p>
+            </div>
+            <div class="platform-picker">
+              <div><label>Make it for</label><p class="hint">Choose one or more channels.</p></div>
+              <div class="platform-options">
+                <label class="platform-option"><input type="checkbox" name="platform" value="instagram" checked><span class="platform-icon instagram">◎</span> Instagram</label>
+                <label class="platform-option"><input type="checkbox" name="platform" value="tiktok"><span class="platform-icon tiktok">♪</span> TikTok</label>
+                <label class="platform-option"><input type="checkbox" name="platform" value="whatsapp"><span class="platform-icon whatsapp">◔</span> WhatsApp</label>
+              </div>
+            </div>
+            <div class="form-footer">
+              <span class="hint">You'll review every draft before it can be scheduled.</span>
+              <button class="button primary" type="submit">✨ &nbsp; Create drafts <span>→</span></button>
+            </div>
+          </form>
+        </section>
+
+        <section id="drafts-section" class="content-section">
+          <div class="section-heading"><div><p class="step-label">02 / REVIEW & REFINE</p><h2>Your drafts</h2></div><span id="draft-count" class="quiet-badge">0 DRAFTS</span></div>
+          <div id="drafts" class="draft-grid"><div class="empty-state"><span class="empty-icon">✳</span><h3>Your next idea starts here</h3><p>Drafts will appear here, ready for your review.</p></div></div>
+        </section>
+
+        <div class="lower-grid">
+          <section id="connections" class="panel compact-panel">
+            <p class="step-label">CHANNELS</p><h2>Connected accounts</h2>
+            <p class="muted">Connect accounts securely to prepare scheduled publishing.</p>
+            <div class="connection-row"><span class="platform-icon instagram">◎</span><span>Instagram</span><span class="connection-status">Not connected</span><button type="button" class="connect-button" data-platform="instagram">Connect</button></div>
+            <div class="connection-row"><span class="platform-icon tiktok">♪</span><span>TikTok</span><span class="connection-status">Not connected</span><button type="button" class="connect-button" data-platform="tiktok">Connect</button></div>
+            <p class="hint">OAuth apps and platform review are required before live publishing.</p>
+          </section>
+          <section id="brand-voice" class="panel compact-panel">
+            <p class="step-label">YOUR POINT OF VIEW</p><h2>Brand voice</h2>
+            <label for="voice-tone">How should your content sound?</label>
+            <textarea id="voice-tone" rows="3" placeholder="Warm, direct, curious…"></textarea>
+            <button id="save-voice" class="button secondary" type="button">Save voice</button>
+          </section>
+        </div>
+        <section id="schedule" class="panel compact-panel schedule-note">
+          <div><p class="step-label">03 / PUBLISH ON YOUR TERMS</p><h2>Scheduled publishing</h2><p class="muted">Your account must be connected and the platform must approve the required publishing permission. Scheduling is processed by the server, so you don't have to be online.</p></div>
+          <span class="quiet-badge">SERVER-SIDE QUEUE</span>
+        </section>
+        <p id="status" class="message" role="status" aria-live="polite"></p>
+        <footer>Social Studio · You stay in control of what gets published.</footer>
+      </main>
+    </div>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
